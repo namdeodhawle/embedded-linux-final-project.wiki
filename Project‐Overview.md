@@ -21,7 +21,27 @@ The project will demonstrate a complete embedded Linux development workflow, fro
 
 ### System Architecture and Hardware Connectivity
 
-<img width="1714" height="274" alt="Block-Diagram" src="https://github.com/user-attachments/assets/5a087163-0d94-4a19-9392-9ca5201bbd90" />
+```mermaid
+flowchart TD
+    P["5V Power Supply"] --> OS
+    SD["MicroSD Card"] --> OS
+
+    subgraph BBB["BeagleBone Black Rev C"]
+        OS["Yocto Embedded Linux"] --> M["C Monitoring Application"]
+        M --> CPU["CPU Usage"]
+        M --> RAM["RAM Usage"]
+        M --> UP["System Uptime"]
+        M --> L["Diagnostic Log"]
+        M --> S["TCP Server"]
+    end
+
+    S <-->|"Ethernet / TCP-IP"| PC["Remote Computer"]
+
+    classDef board fill:#dbeafe,stroke:#2563eb,color:#172554;
+    classDef external fill:#dcfce7,stroke:#16a34a,color:#14532d;
+    class OS,M,CPU,RAM,UP,L,S board;
+    class P,SD,PC external;
+```
 
 
 The microSD card provides the boot image and root filesystem. The BeagleBone Black and development PC connect to the same trusted local Ethernet network. The monitoring thread will periodically read `/proc/stat`, `/proc/meminfo` and `/proc/uptime`. A mutex will protect the current sample. The TCP server will respond to a simple status request using a configurable port (proposed default: 9000). The monitoring service will also append timestamped records to a bounded log file.
