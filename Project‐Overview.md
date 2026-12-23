@@ -1,108 +1,178 @@
-# BeagleBone Black Embedded Linux Health Monitoring System
+# BeagleBone Black Embedded Linux Remote Health Monitoring System
 
-> **Planning draft:** Review and adapt this document to reflect your own design decisions and the course's academic integrity requirements. The features, milestones and tests below are proposed, not completed results.
+> Proposal draft for an individual project. Review and revise the text to reflect your own design, work and course rules. Repository and schedule links currently point to the existing personal working repository; replace them with the official Classroom repository links once confirmed.
 
-## Project Overview
+## 1. Project Goals and Motivation
 
-Embedded Linux devices often run unattended, so a local console may not be available when a device becomes slow or runs out of resources. The proposed project is a lightweight system health monitoring application for a BeagleBone Black Rev C that enables an operator to inspect device health over a local network.
+Embedded Linux devices often operate without a local display or keyboard. A lightweight remote health monitoring service can make basic system information available to a user on another computer and help identify resource-utilization problems.
 
-A C application will periodically collect CPU utilization, memory utilization and storage usage. It will maintain a timestamped log and make recent measurements available to a remote computer through a TCP socket. The application will be included in a custom Yocto Linux image and started automatically when the board boots.
+The proposed project is a small C application running on a BeagleBone Black Rev C with a custom Yocto Linux image. The application will monitor CPU utilization, memory utilization and system uptime, record timestamped measurements and respond to a remote status request over Ethernet using TCP/IP sockets. A command-line client will display the response on a development PC.
 
-The project will demonstrate Linux system programming, POSIX threads, network communication, device deployment, cross-compilation, Yocto integration and software testing.
+The project will demonstrate a complete embedded Linux development workflow, from cross-compilation and hardware boot to application deployment and testing. No additional sensors, cloud services, graphical dashboards or databases are needed.
 
-## Hardware
+### Project Objectives
 
-- BeagleBone Black Rev C (available)
-- MicroSD card for booting the custom Linux image
-- Ethernet cable and local Ethernet network
-- Suitable board power supply
-- Development PC running a compatible Linux build environment
-- Optional 3.3 V USB-to-UART serial adapter for hardware debugging
+- Build and boot a custom Yocto image on the physical BeagleBone Black Rev C.
+- Collect CPU utilization, memory utilization and uptime from Linux system interfaces.
+- Implement a simple C-based TCP status server and remote command-line client.
+- Maintain timestamped logs with a size limit.
+- Start the monitoring service automatically when the device boots.
+- Demonstrate the application on physical hardware and document measured test results.
 
-## Software
+### System Architecture and Hardware Connectivity
 
-| Component | Proposed technology |
-| --- | --- |
-| Target operating system | Custom embedded Linux image |
-| Build system | Yocto Project |
-| Board configuration | `beaglebone-yocto` |
-| Application language | C |
-| Concurrency | POSIX threads and mutexes |
-| Communication | TCP/IP over a trusted local network |
-| Metrics | `/proc/stat`, `/proc/meminfo`, `statvfs()` |
-| Logging | Timestamped text log with bounded file size |
-| Remote client | Command-line client on a development computer |
-| Development workflow | GitHub commits, Issues and Wiki |
+<img width="3480" height="426" alt="mermaid-diagram" src="https://github.com/user-attachments/assets/f9f60265-8912-4194-a32e-dcf63dda3e99" />
 
-## System Architecture
 
-```mermaid
-flowchart LR
-    subgraph BBB["BeagleBone Black Rev C"]
-        A["Linux system metrics"] --> B["Monitoring thread"]
-        B --> C["Mutex-protected latest sample"]
-        B --> D["Timestamped log"]
-        C --> E["TCP server thread"]
-    end
-    E <-->|"Ethernet / TCP"| F["Remote PC client"]
-    G["Yocto image and startup service"] --> BBB
+The microSD card provides the boot image and root filesystem. The BeagleBone Black and development PC connect to the same trusted local Ethernet network. The monitoring thread will periodically read `/proc/stat`, `/proc/meminfo` and `/proc/uptime`. A mutex will protect the current sample. The TCP server will respond to a simple status request using a configurable port (proposed default: 9000). The monitoring service will also append timestamped records to a bounded log file.
+
+## 2. Target Build System
+
+**Yocto Project** will be used to build the embedded Linux image and cross-compile the application for the target ARM processor.
+
+The proposed machine configuration is:
+
+```text
+MACHINE = "beaglebone-yoct
+<img width="3480" height="426" alt="mermaid-diagram" src="https://github.com/user-attachments/assets/6f369d6f-5ac1-48fa-a4b0-38c45622357a" />
+o"
 ```
 
-1. The monitoring thread will read system metrics at a proposed five-second interval. CPU utilization will be calculated using differences between consecutive CPU counter readings.
-2. The latest sample will be stored in shared memory within the process and protected with a mutex, so that a network request can retrieve a consistent snapshot without racing with the monitoring thread.
-3. Measurements will be appended to a timestamped log. A maximum log size or rotation mechanism will prevent unbounded growth.
-4. A TCP server listening on a configurable port (proposed default: 9000) will receive a simple status request and return a newline-delimited status response. The server will handle disconnected clients safely.
-5. The remote PC will connect over Ethernet to display the current metrics. Initial testing will use an isolated or trusted local network; the service is not intended for public Internet exposure.
-6. A Yocto recipe will cross-compile and install the monitoring service. The custom image will include a startup mechanism so that the service launches after boot.
+A custom layer named `meta-health-monitor` will contain the application recipe and startup configuration. The final image will include the monitoring service and the networking components needed for the local demonstration. The selected Poky and BSP revisions will be recorded during Sprint 1.
 
-## Sprint 1 — Board and Build Environment
+Reference: [Yocto Project BSP Developer's Guide](https://docs.yoctoproject.org/scarthgap/bsp-guide/bsp.html).
 
-**Target:** Boot a custom Yocto image on the physical BeagleBone Black and establish communication.
+## 3. Hardware Platform
 
-- Configure the development environment and board-specific machine.
-- Build the baseline Linux image.
-- Write the image to the microSD card and boot the physical board.
-- Verify the serial console or SSH connection and Ethernet networking.
-- Create GitHub Issues for remaining development tasks.
+| Component | Description |
+|---|---|
+| Target board | BeagleBone Black Rev C (already available; personally sourced) |
+| Processor | TI AM3358, ARM Cortex-A8, 1 GHz |
+| RAM | 512 MB DDR3L |
+| Internal storage | 4 GB eMMC |
+| Boot media | microSD card for the custom Linux image |
+| Networking | 10/100 Ethernet through the onboard RJ45 port |
+| Development host | Compatible x86-64 Linux computer or virtual machine |
+| Additional equipment | Ethernet cable, suitable 5 V supply and microSD reader |
 
-**Acceptance criteria:** The board boots the custom image and the development PC can communicate with it. Record actual build and boot evidence.
+No additional sensors or hardware expansion boards are planned.
 
-## Sprint 2 — Monitoring and Communication
+Yocto provides the `beaglebone-yocto` reference machine through its board-support layer. The image, boot configuration and Ethernet connectivity will be verified on the physical Rev C board during Sprint 1.
 
-**Target:** Implement the main application and verify its core behavior.
+### Hardware and Build References
 
-- Collect CPU, memory and storage metrics.
-- Implement a periodic monitoring thread and synchronized data access.
-- Implement TCP status requests and responses.
-- Implement timestamped logging and a configurable sampling interval.
-- Test metric collection and socket behavior on the Linux development host, then cross-compile for the board.
+- [Official BeagleBone Black hardware specifications](https://docs.beagleboard.org/boards/beaglebone/black/ch04.html)
+- [Yocto Project reference BSP documentation](https://docs.yoctoproject.org/scarthgap/bsp-guide/bsp.html)
+- [Course supported hardware guidance](https://github.com/cu-ecen-aeld/aesd-assignments/wiki/Supported-Hardware-Platforms)
 
-**Acceptance criteria:** The application returns valid metrics to the client, logs measurement timestamps and handles a client disconnect without crashing.
+The reference BSP is available in Yocto; the selected course-compatible branch and hardware boot have not yet been tested.
 
-## Sprint 3 — Integration and Hardware Testing
+## 4. Open Source Projects Used
 
-**Target:** Integrate the complete service into the custom Linux image and demonstrate it on real hardware.
+No additional third-party open-source projects or packages beyond the standard Yocto/Linux platform are currently planned. The health-monitoring server and client will use the C standard library and POSIX APIs.
 
-- Add the service to a Yocto recipe and image.
-- Configure automatic startup and orderly shutdown.
-- Verify monitoring, logging and Ethernet communication on the actual BeagleBone Black.
-- Test log size limits, invalid network requests and repeated connections.
-- Document actual results in GitHub Issues and Wiki and prepare the final demonstration video.
+The underlying platform references are:
 
-**Acceptance criteria:** The monitoring service starts after boot without manual launch, responds to a remote PC and continues functioning during repeated requests. Document the observed test outcomes.
+| Platform | Link | Purpose |
+|---|---|---|
+| Yocto Project | [yoctoproject.org](https://www.yoctoproject.org/) | Custom Linux image and cross-compilation |
+| Linux kernel | [kernel.org](https://www.kernel.org/) | Operating system and system-metric interfaces |
+| U-Boot | [docs.u-boot.org](https://docs.u-boot.org/) | Bootloader provided through the board-support configuration |
 
-## Project Status
+If any additional third-party dependency is introduced, its purpose, upstream link and license will be documented.
 
-**Current stage: project proposal and repository setup.**
+## 5. Previous Content
 
-- Hardware platform selected: BeagleBone Black Rev C.
-- Build system selected: Yocto Project.
-- Personal GitHub repository created, with an initial README committed to the main branch.
-- Initial project scope and sprint plan are being prepared.
-- Yocto hardware build, application implementation and testing have not yet been verified for this project. Update this section with actual progress as the work proceeds.
+### Previous Assignment Content
 
-## Project Management and Progress
+The initial plan is to implement a new monitoring application rather than copy source code from previous assignments. The design will apply concepts practiced in the earlier C, socket communication and Yocto assignments. If existing source is subsequently reused, the original repository, specific components and relevant attribution will be recorded.
 
-Track individual tasks in GitHub Issues and report sprint progress in the repository Wiki. Each sprint report should identify completed work, planned work, unresolved blockers and links to relevant commits or test evidence.
+### Previously Discussed Course Content
 
-Repository: https://github.com/namdeodhawle/embedded-linux-final-project
+| Course topic | Intended application |
+|---|---|
+| Linux system programming | Read system information and write diagnostic logs |
+| File I/O | Parse Linux /proc files and maintain the log file |
+| POSIX threads | Collect measurements independently of socket requests |
+| Mutex synchronization | Protect shared monitoring data from concurrent access |
+| TCP/IP socket programming | Return health data to a remote client |
+| Makefiles and cross-compilation | Build the C server and client |
+| Yocto recipes and image configuration | Package the application into an embedded Linux image |
+| Startup and shutdown | Start the service at boot and handle termination |
+| Linux networking and testing | Validate communication and application behavior on real hardware |
+
+## 6. New Content
+
+The proposed project extends the previous assignment exercises in the following ways:
+
+- Linux resource monitoring: derive CPU utilization from consecutive counter readings, calculate memory utilization using available memory, and read system uptime.
+- Application-specific network protocol: implement a small request/response format for status monitoring.
+- Bounded diagnostic logging: prevent continuous measurement logging from consuming unlimited storage.
+- Hardware-oriented integration testing: verify the service across board boots, repeated client connections and application restarts.
+
+These are intended learning extensions beyond the earlier assignment implementation. Confirm which topics were not already covered by lectures before finalizing this section.
+
+## 7. Shared Material
+
+This is an individual project. The current plan does not involve a concurrent project from another course or copying components implemented by students in previous semesters. Any material actually reused from other coursework, contributors or external sources will be disclosed with attribution and its relationship to the independently implemented work.
+
+## 8. Source Organization
+
+The proposed implementation will be organized in one main course repository, including the Yocto configuration, application, remote client and tests. No second application source repository is presently needed.
+
+| Component | Planned repository | Directory |
+|---|---|---|
+| Yocto image and BSP configuration | [Main working repository](https://github.com/namdeodhawle/embedded-linux-final-project) | `meta-health-monitor/` |
+| Monitoring application | [Main working repository](https://github.com/namdeodhawle/embedded-linux-final-project) | `src/`, `include/` |
+| Remote TCP client | [Main working repository](https://github.com/namdeodhawle/embedded-linux-final-project) | `client/` |
+| Build and test scripts | [Main working repository](https://github.com/namdeodhawle/embedded-linux-final-project) | `scripts/`, `tests/` |
+| Documentation and sprint issues | [Wiki](https://github.com/namdeodhawle/embedded-linux-final-project/wiki/Project-Overview) / [Issues](https://github.com/namdeodhawle/embedded-linux-final-project/issues) | GitHub Wiki and Issues |
+
+Planned layout (not yet an implemented repository tree):
+
+```text
+embedded-linux-final-project/
+├── README.md
+├── Makefile
+├── src/
+│   ├── main.c
+│   ├── monitor.c
+│   └── server.c
+├── include/
+│   └── monitor.h
+├── client/
+│   └── client.c
+├── scripts/
+├── tests/
+└── meta-health-monitor/
+    ├── conf/
+    └── recipes-apps/
+```
+
+The official course submission repository is still to be confirmed. Replace the provisional links above with the actual Classroom repository links and link the separate public project board when created.
+
+## 9. Team Members
+
+Not applicable — this is an individual submission.
+
+- **GitHub account:** namdeodhawle
+- **Role:** Design, implementation, integration, real-hardware testing and documentation.
+
+## 10. Schedule Page
+
+- [Project Schedule](https://github.com/namdeodhawle/embedded-linux-final-project/wiki/Schedule) — create the separate Schedule Wiki page before submission; update the link if using the official Classroom repository.
+- [Sprint Issues](https://github.com/namdeodhawle/embedded-linux-final-project/issues) — create and assign the Sprint 1 issues listed on the Schedule page.
+- Public Project-Schedule board: add the actual project URL after creating it.
+
+| Sprint | Proposed target | Planned effort |
+|---|---|---:|
+| Sprint 1 | Custom Yocto image, board boot and local network communication | 11 hours |
+| Sprint 2 | CPU/RAM/uptime monitoring, logging and TCP communication | 11 hours |
+| Sprint 3 | Image integration, automatic startup, hardware tests and demonstration | 11 hours |
+| **Total** | | **33 hours** |
+
+This plan targets three days of implementation; the actual build duration and hardware debugging may require additional time. All milestones are planned, not completed results.
+
+## 11. Project Status
+
+The hardware platform and project scope have been selected. The existing personal repository and Wiki are available. The custom Yocto hardware build, source code implementation and physical board tests have not been verified for this project. Record actual progress and evidence in the GitHub issues, project board and sprint reports as work proceeds.
