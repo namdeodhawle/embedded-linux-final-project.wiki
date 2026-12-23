@@ -21,7 +21,7 @@ The project will demonstrate a complete embedded Linux development workflow, fro
 
 ### System Architecture and Hardware Connectivity
 
-<img width="3480" height="426" alt="mermaid-diagram" src="https://github.com/user-attachments/assets/f9f60265-8912-4194-a32e-dcf63dda3e99" />
+<img width="1714" height="274" alt="Block-Diagram" src="https://github.com/user-attachments/assets/5a087163-0d94-4a19-9392-9ca5201bbd90" />
 
 
 The microSD card provides the boot image and root filesystem. The BeagleBone Black and development PC connect to the same trusted local Ethernet network. The monitoring thread will periodically read `/proc/stat`, `/proc/meminfo` and `/proc/uptime`. A mutex will protect the current sample. The TCP server will respond to a simple status request using a configurable port (proposed default: 9000). The monitoring service will also append timestamped records to a bounded log file.
